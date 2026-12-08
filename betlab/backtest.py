@@ -95,30 +95,39 @@ def _predictions_frame(block: pd.DataFrame, probs: dict) -> pd.DataFrame:
     return out
 
 
+def choose_pick(arr: np.ndarray, odds3, cfg: Config):
+    """Regla del comité cuantitativo para un partido.
+
+    arr: probabilidades (analistas, 3) en orden H, D, A; odds3: cuotas (H, D, A).
+    Devuelve (índice, lado, cuota, valor_consenso, p_consenso, valores_por_analista) o None.
+    """
+    if np.isnan(arr).any():
+        return None
+    best = None
+    for i, s in enumerate(SIDES):
+        if s not in cfg.sides:
+            continue
+        odds = odds3[i]
+        if not np.isfinite(odds) or odds < cfg.min_odds or odds > cfg.max_odds:
+            continue
+        edges = arr[:, i] * odds - 1
+        cons_p = float(arr[:, i].mean())
+        cons_edge = cons_p * odds - 1
+        if cfg.consensus == "all":
+            ok = bool((edges >= cfg.min_edge).all())
+        elif cfg.consensus == "any":
+            ok = bool((edges >= cfg.min_edge).any())
+        else:
+            ok = cons_edge >= cfg.min_edge
+        if ok and (best is None or cons_edge > best[3]):
+            best = (i, s, odds, cons_edge, cons_p, edges)
+    return best
+
+
 def _decide(pb: pd.DataFrame, cfg: Config, bankroll: float) -> pd.DataFrame:
     rows = []
     for r in pb.itertuples(index=False):
-        arr = r.probs_arr  # (analistas, 3)
-        if np.isnan(arr).any():
-            continue
-        best = None
-        for i, s in enumerate(SIDES):
-            if s not in cfg.sides:
-                continue
-            odds = getattr(r, f"odds_{s}")
-            if not np.isfinite(odds) or odds < cfg.min_odds or odds > cfg.max_odds:
-                continue
-            edges = arr[:, i] * odds - 1
-            cons_p = float(arr[:, i].mean())
-            cons_edge = cons_p * odds - 1
-            if cfg.consensus == "all":
-                ok = bool((edges >= cfg.min_edge).all())
-            elif cfg.consensus == "any":
-                ok = bool((edges >= cfg.min_edge).any())
-            else:
-                ok = cons_edge >= cfg.min_edge
-            if ok and (best is None or cons_edge > best[3]):
-                best = (i, s, odds, cons_edge, cons_p, edges)
+        best = choose_pick(r.probs_arr, (r.odds_H, r.odds_D, r.odds_A), cfg)
         if best is None:
             continue
         i, s, odds, edge, p, edges = best

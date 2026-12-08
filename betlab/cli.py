@@ -35,9 +35,53 @@ def main(argv=None):
     bt.add_argument("--out", default="reports", help="Carpeta de salida")
     bt.add_argument("--refresh", action="store_true", help="Volver a descargar los CSV")
 
+    pk = sub.add_parser("picks", help="Picks en papel para los próximos partidos")
+    pk.add_argument("--leagues", nargs="+", default=["E0", "SP1", "I1", "D1", "F1"])
+    pk.add_argument("--days", type=int, default=7, help="Ventana de días hacia adelante")
+    pk.add_argument("--from-date", default=None, help="Fecha 'hoy' (por defecto, hoy)")
+    pk.add_argument("--price", choices=["avg", "max", "b365"], default="avg")
+    pk.add_argument("--consensus", choices=["all", "avg", "any"], default="all")
+    pk.add_argument("--min-edge", type=float, default=0.05)
+    pk.add_argument("--min-odds", type=float, default=1.5)
+    pk.add_argument("--max-odds", type=float, default=6.0)
+    pk.add_argument("--sides", default="HDA")
+    pk.add_argument("--agents", action="store_true", help="Revisar candidatos con agentes de Claude")
+    pk.add_argument("--personas", nargs="+", default=["noticias", "contexto", "abogado"])
+    pk.add_argument("--max-reviews", type=int, default=5, help="Máximo de candidatos revisados por agentes")
+    pk.add_argument("--dry-run", action="store_true", help="Mostrar lo que se enviaría a los agentes, sin llamar a la API")
+
+    sub.add_parser("settle", help="Liquidar picks de partidos ya jugados")
+    sub.add_parser("report", help="Resumen del registro en papel")
+
     args = ap.parse_args(argv)
     if args.cmd == "backtest":
         _backtest(args)
+    elif args.cmd == "picks":
+        _picks(args)
+    elif args.cmd == "settle":
+        from . import paper
+        n = paper.settle(pd.Timestamp.today().normalize())
+        print(f"Picks liquidados: {n}")
+        print(paper.report().to_string())
+    elif args.cmd == "report":
+        from . import paper
+        print(paper.report().to_string())
+
+
+def _picks(args):
+    from . import paper
+    today = pd.Timestamp(args.from_date) if args.from_date else pd.Timestamp.today().normalize()
+    cfg = backtest.Config(consensus=args.consensus, min_edge=args.min_edge, min_odds=args.min_odds,
+                          max_odds=args.max_odds, sides=tuple(args.sides.upper()))
+    new = paper.make_picks(args.leagues, args.price, cfg, today, days=args.days,
+                           use_agents=args.agents, personas=args.personas,
+                           max_reviews=args.max_reviews, dry_run=args.dry_run)
+    if new.empty:
+        print("Sin picks nuevos registrados.")
+        return
+    cols = ["date", "league", "home", "away", "pick", "odds", "p_quant", "edge_quant", "estado", "p_final"]
+    print("\nPicks registrados en ledger/picks.csv:")
+    print(new[cols].to_string(index=False))
 
 
 def _backtest(args):

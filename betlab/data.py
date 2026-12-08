@@ -116,3 +116,35 @@ def load(leagues, seasons, price: str = "pinnacle", refresh: bool = False) -> pd
         raise RuntimeError("No se cargó ningún dato.")
     df = pd.concat(frames, ignore_index=True)
     return df.sort_values(["date", "league", "home"]).reset_index(drop=True)
+
+
+FIXTURES_URL = "https://www.football-data.co.uk/fixtures.csv"
+
+
+def current_season_start(today: pd.Timestamp | None = None) -> int:
+    """Año de inicio de la temporada en curso (las ligas europeas arrancan en julio/agosto)."""
+    today = today or pd.Timestamp.today()
+    return today.year if today.month >= 7 else today.year - 1
+
+
+def load_fixtures(leagues, price: str = "avg") -> pd.DataFrame:
+    """Próximos partidos con cuotas actuales (football-data actualiza este archivo cada semana)."""
+    req = urllib.request.Request(FIXTURES_URL, headers={"User-Agent": "betlab/0.1"})
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        raw = resp.read().decode("utf-8-sig", errors="replace")
+    df = pd.read_csv(io.StringIO(raw), on_bad_lines="skip")
+    df = df[df["Div"].isin(leagues)].copy()
+    out = pd.DataFrame(
+        {
+            "league": df["Div"],
+            "date": pd.to_datetime(df["Date"], dayfirst=True, errors="coerce"),
+            "time": df.get("Time", ""),
+            "home": df["HomeTeam"].str.strip(),
+            "away": df["AwayTeam"].str.strip(),
+        }
+    )
+    opening = PRICE_SOURCES[price][0]
+    o = _first_available(df, [opening, PRICE_SOURCES["avg"][0]])
+    for i, side in enumerate("HDA"):
+        out[f"odds_{side}"] = o.iloc[:, i].values if o is not None else float("nan")
+    return out.dropna(subset=["date"]).reset_index(drop=True)

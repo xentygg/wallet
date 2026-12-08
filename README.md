@@ -7,7 +7,7 @@ todo se valida con un **backtest honesto** sobre datos históricos.
 > ⚠️ Proyecto educativo. Ganarle al mercado de apuestas es muy difícil y la mayoría de
 > sistemas pierden. No apuestes dinero que no puedas perder.
 
-## Fase 1 (actual): backtest
+## Fase 1: backtest
 
 - **Datos**: resultados y cuotas 1X2 (apertura y cierre) de [football-data.co.uk](https://www.football-data.co.uk)
   para las principales ligas europeas. Se descargan y guardan en `data/raw/`.
@@ -56,12 +56,59 @@ Las apuestas quedan en `reports/apuestas.csv`.
 coincidan no basta si ambos saben menos que las casas. Este es el punto de partida que
 hay que superar.
 
+## Fase 2 (actual): agentes de Claude en modo papel
+
+Los modelos proponen candidatos con valor; luego un comité de agentes de Claude los revisa:
+
+| Agente | Enfoque |
+|---|---|
+| `noticias` | Lesiones, sanciones, alineaciones probables, rotaciones |
+| `contexto` | Calendario, motivación, cambios de entrenador, derbis, viajes |
+| `abogado` | Abogado del diablo: por qué el mercado podría tener razón |
+| juez | Lee los informes y decide `apostar` o `pasar` con una probabilidad final |
+
+Cada agente investiga con búsqueda web y entrega un veredicto con esquema JSON fijo. El
+pick solo queda como `apuesta` si el juez aprueba **y** sigue habiendo valor
+(probabilidad final × cuota − 1 ≥ umbral). Los descartados también se registran y se
+liquidan de forma hipotética, para medir si los agentes realmente filtran bien.
+
+> Los agentes **no se pueden validar con backtest**: Claude podría conocer resultados
+> pasados y la web los revela. Solo se validan en papel, con picks registrados *antes*
+> del partido (el historial de git sirve como sello de tiempo).
+
+### Requisitos
+
+Una API key de Anthropic en la variable de entorno `ANTHROPIC_API_KEY`. En local también
+sirve `ant auth login`. Modelo: `claude-opus-5-5`, con respaldo automático del lado del
+servidor si el modelo declina una solicitud.
+
+### Uso
+
+```bash
+# Candidatos de los modelos para los próximos 7 días (sin agentes, gratis)
+python -m betlab picks --leagues E0 SP1 I1 D1 F1
+
+# Ver qué se enviaría a los agentes, sin llamar a la API
+python -m betlab picks --agents --dry-run
+
+# Revisión con agentes (máx. 5 candidatos por ejecución para controlar el gasto)
+python -m betlab picks --agents --max-reviews 5 --price max
+
+# Después de los partidos: resultado, cuota de cierre y CLV
+python -m betlab settle
+python -m betlab report
+```
+
+El registro queda en `ledger/picks.csv` y los informes completos de los agentes en
+`ledger/informes/`. El reporte compara todos los candidatos de los modelos, los
+aprobados por los agentes y los descartados.
+
+Nota: el CLV se mide contra la probabilidad justa del cierre (sin margen). Apostar a la
+cuota promedio (`avg`) ya parte con desventaja por el margen de las casas; `max` es más
+realista si comparas casas antes de apostar.
+
 ## Próximas fases
 
-1. **Más analistas distintos**: xG, alineaciones/lesiones, mercado de goles (over/under),
-   un analista que lea las propias cuotas (movimiento de línea).
-2. **Agentes de Claude** como analistas cualitativos (noticias, lesiones, contexto), cada uno
-   con un enfoque distinto, y un "juez" que solo deja pasar picks con valor.
-3. **Modo papel**: picks de partidos próximos registrados *antes* del partido, con medición
-   de CLV en vivo.
-4. **Panel** con historial, ROI y CLV.
+1. Más analistas cuantitativos: xG, mercado de goles (over/under), movimiento de línea.
+2. Ejecución programada cada semana (picks antes de la jornada, liquidación después).
+3. Panel con historial, ROI y CLV.
