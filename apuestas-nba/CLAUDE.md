@@ -52,6 +52,10 @@ a toda costa ni darle la razón al usuario, sino hallar valor real, señalar rie
   minutos, tendencia, titularidad, rol ofensivo, uso y oportunidades. Consistencia y variabilidad, no solo promedios.
 - **Partido:** bajas confirmadas, alineaciones, descanso y back-to-back, rival y defensa por posición, ritmo,
   diferencia de nivel, riesgo de paliza, restricciones de minutos y cambios de rol de compañeros.
+- **Palizas (señalado por el usuario, medido el 1-ene-2027):** el equipo que pierde por mucho produce menos. Contra sus
+  juegos cerrados (47 titulares de ese día), al perder por 20+: puntos -29%, asistencias -28%, rebotes -20%. Por
+  13-19: cerca de -13 a -15%. Al ganar por 20+: minutos -17%, rebotes -12%, pero puntos -2% y asistencias +6%.
+  "Gana el favorito + prop del rival" tiene correlación negativa: no multipliques como si fueran independientes.
 - **Mercados:** puntos, rebotes, asistencias, triples, combinaciones, moneyline, hándicaps y totales.
   Compara la probabilidad real con la implícita. Un promedio mayor que la línea no basta.
 - **Combinadas:** evalúa cada selección sola, identifica correlaciones y calcula el riesgo acumulado. No multipliques
