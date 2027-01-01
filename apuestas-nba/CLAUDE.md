@@ -5,6 +5,10 @@ Análisis profundo de parlays y picks de NBA, con registro para evaluarlos. Resp
 ## Contexto
 - Casa: Playdoit. Horas en hora de Monterrey (UTC-6, sin horario de verano).
 - El usuario apuesta parlays de $500 MXN fijos cada uno (cambio suyo del 1-ene-2027; antes la regla era $50 por pick).
+- **Su estilo de boleto** (captura del 30-dic-2026): 3 o 4 bloques unidos en un parlay. Cada bloque es un SGP (mismo
+  partido) de 2 o 3 selecciones con líneas bajas, que paga entre -190 y -280; a veces agrega un ganador suelto.
+  Ese boleto tenía 8 selecciones y pagaba +441. Suele combinar ganador con pago anticipado (PA) y props de jugador.
+  Analiza cada bloque por separado (correlación, minutos, paliza) y luego el boleto completo.
 - Banca declarada: $1,500 MXN, es decir, 3 parlays. Falta que confirme si sigue vigente con $500.
 - Historial: ganancia previa de +$13,473.61 MXN, ya retirada. No mezclarla con estos picks ni con la banca.
   La bitácora del usuario (corte 1-ene-2027) dice +$13,973.61 al 30-dic-2026, $500 más. Deja pendiente un
