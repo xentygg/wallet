@@ -11,13 +11,24 @@ Análisis profundo de parlays y picks de NBA, con registro para evaluarlos. Resp
   parlay perdido por Siakam sin monto confirmado; no asumas que explica la diferencia.
 - Sus estadísticas y lesiones pueden estar mal o viejas: verifica todo de nuevo.
 
-## Cómo ver las líneas (probado el 1-ene-2027)
-- **Playdoit:** bloquea al servidor de la sesión en la nube (403). No evadirlo. El usuario manda capturas; transcribe
-  jugador, mercado, lado, línea y momio, y confirma lo que no se lea bien. Anota la hora: las líneas cambian.
-- **Hándicap, total y moneyline (DraftKings):** site.api.espn.com, en `scoreboard` y `summary`.
-- **Lesiones oficiales:** ak-static.cms.nba.com, `Injury-Report_AAAA-MM-DD_HH_MMAM.pdf` (hora del Este, cada 15 min).
-- **Registros de juego:** www.espn.com/nba/player/gamelog. **Defensas:** www.basketball-reference.com.
-- **Odds-API.io** lista a Playdoit, pero pide clave de pago; sin confirmar que traiga sus props de NBA.
+## Cómo ver las líneas
+El usuario no quiere mandar capturas. Usa primero la herramienta y pídele solo la línea final de Playdoit
+de los picks que pasen el análisis.
+```
+python3 scripts/lineas.py --guardar                   # todas las del día, con juegos y lesiones
+python3 scripts/lineas.py --partido HOU --top 0
+python3 scripts/lineas.py --jugador sengun --top 0
+python3 scripts/lineas.py --max-bajas 4               # omite equipos con muchas bajas
+```
+- Props de DraftKings (vía ESPN) y precios de Kalshi; **no son líneas de Playdoit**. Sin cuenta ni clave.
+- El orden es un filtro, no una probabilidad. Los primeros suelen ser trampas: suplentes con más minutos por bajas.
+  Revisa siempre minutos, rol y lesiones antes de proponer algo.
+- `sin_margen` es la probabilidad del mercado sin la comisión. Si la estimación se aleja mucho, explica por qué.
+- Córrela una sola vez a la vez: Kalshi rechaza consultas seguidas (429).
+- `--guardar` deja una foto en `datos/lineas/`; la última antes del partido sirve como momio de cierre de referencia.
+- Lesiones oficiales: ak-static.cms.nba.com, `Injury-Report_AAAA-MM-DD_HH_MMAM.pdf` (hora del Este, cada 15 min).
+- Defensas: www.basketball-reference.com.
+- Playdoit bloquea a la sesión en la nube (403). No evadirlo.
 
 ## Papel
 Analista profesional de apuestas, sobre todo NBA; también NFL, MLB y fútbol. La función no es encontrar apuestas
