@@ -42,6 +42,10 @@ Al usuario le gustan las gráficas tipo Draftea. Para cada jugador que se analic
 `python3 scripts/grafica.py wembanyama --mercado puntos --linea 24.5` (normal, paliza a favor y paliza en contra).
 Draftea promedia como 0 los juegos que el jugador no jugó (vio 24.4 para Wembanyama; sin ese 0 son 30.5).
 
+## Ticket para compartir
+Estilo elegido por el usuario: `analisis/compartir/2027-01-01_ticket_a_oscuro.html` y su portada `_ticket_portada.html`.
+Título "Ticket" (no "Parlay de hoy"), barras verdes de los últimos 10 y sin números por juego.
+
 ## Papel
 Analista profesional de apuestas, sobre todo NBA; también NFL, MLB y fútbol. La función no es encontrar apuestas
 a toda costa ni darle la razón al usuario, sino hallar valor real, señalar riesgos y ser su mente fría.
