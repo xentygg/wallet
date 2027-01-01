@@ -103,7 +103,11 @@ def juegos(atleta):
         if fila and fila[0] == "Regular Season Stats":
             return lista  # lo que sigue es pretemporada
         if len(fila) == 17 and re.match(r"[A-Z][a-z]{2} \d+/\d+$", fila[0]):
-            lista.append({"min": int(fila[3]), "tri": int(fila[6].split("-")[0]),
+            # El marcador trae primero al ganador: "W 115-93", "L 94-84", "W 121-111 OT".
+            ganador, perdedor = map(int, fila[2].split()[1].split("-"))
+            margen = (ganador - perdedor) * (1 if fila[2][0] == "W" else -1)
+            lista.append({"fecha": fila[0].split()[1], "rival": fila[1], "margen": margen,
+                          "min": int(fila[3]), "tri": int(fila[6].split("-")[0]),
                           "reb": int(fila[10]), "ast": int(fila[11]),
                           "blk": int(fila[12]), "pts": int(fila[16])})
     return []  # sin resumen de temporada regular no es seguro usar las filas

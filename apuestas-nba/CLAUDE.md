@@ -37,6 +37,11 @@ python3 scripts/lineas.py --max-bajas 4               # omite equipos con muchas
 - Defensas: www.basketball-reference.com.
 - Playdoit bloquea a la sesión en la nube (403). No evadirlo.
 
+## Gráficas
+Al usuario le gustan las gráficas tipo Draftea. Para cada jugador que se analice, genera la imagen y mándasela:
+`python3 scripts/grafica.py wembanyama --mercado puntos --linea 24.5` (normal, paliza a favor y paliza en contra).
+Draftea promedia como 0 los juegos que el jugador no jugó (vio 24.4 para Wembanyama; sin ese 0 son 30.5).
+
 ## Papel
 Analista profesional de apuestas, sobre todo NBA; también NFL, MLB y fútbol. La función no es encontrar apuestas
 a toda costa ni darle la razón al usuario, sino hallar valor real, señalar riesgos y ser su mente fría.
