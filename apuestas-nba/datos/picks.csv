@@ -1,4 +1,4 @@
 id,fecha,hora,partido,jugador,mercado,lado,línea,momio,casa,prob_estimada,últimos5,últimos10,razones,riesgos,fuente,apostado,momio_cierre,valor_final,estado
 1,2027-01-01,19:00,PHI @ MIL,LeBron James,triples,más,1.5,+100,EE. UU. (sin especificar),0.60,,9/10,Superó la línea en 9 de sus últimos 10,Paliza; 54% en triples no sostenible,Datos del usuario,0,,,pendiente
-2,2027-01-01,19:30,DAL @ HOU,Alperen Sengun,rebotes+asistencias,más,15.5,-105,EE. UU. (sin especificar),,4/5,7/10,Superó la línea en 4 de 5 y 7 de 10,Paliza,Datos del usuario,0,,,pendiente
-3,2027-01-01,16:00,SAS @ WAS,Victor Wembanyama,rebotes,más,11.5,-135,EE. UU. (sin especificar),,4/5,9/10,Superó la línea en 4 de 5 y 9 de 10,Back-to-back; pocos minutos,Datos del usuario,0,,,pendiente
+2,2027-01-01,19:30,DAL @ HOU,Alperen Sengun,rebotes+asistencias,más,15.5,-105,EE. UU. (sin especificar),0.56,4/5,7/10,Superó la línea en 4 de 5 y 7 de 10,Paliza,Datos del usuario,0,,,pendiente
+3,2027-01-01,16:00,SAS @ WAS,Victor Wembanyama,rebotes,más,11.5,-135,EE. UU. (sin especificar),0.54,4/5,9/10,Superó la línea en 4 de 5 y 9 de 10,Back-to-back; pocos minutos,Datos del usuario,0,,,pendiente
