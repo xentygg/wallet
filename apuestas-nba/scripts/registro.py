@@ -14,7 +14,10 @@ CAMPOS = ["id", "fecha", "hora", "partido", "jugador", "mercado", "lado", "líne
           "momio", "casa", "prob_estimada", "últimos5", "últimos10", "razones",
           "riesgos", "fuente", "apostado", "momio_cierre", "valor_final", "estado"]
 MONTERREY = timezone(timedelta(hours=-6))  # sin horario de verano
-MAX_APUESTA = 50
+MAX_APUESTA = 50  # pick individual
+APUESTA_PARLAY = 500
+CAMPOS_PARLAY = ["id", "fecha", "picks", "momio", "casa", "prob_estimada", "apostado",
+                 "cobro", "estado"]
 META = 100
 
 
@@ -96,21 +99,30 @@ def ganancia(pick):
 
 # --- Datos ---
 
-def leer(ruta):
+def leer(ruta, campos=CAMPOS):
     with open(ruta, encoding="utf-8-sig", newline="") as f:
         lector = csv.DictReader(f)
-        if lector.fieldnames != CAMPOS:
+        if lector.fieldnames != campos:
             sys.exit(f"Error: las columnas de {ruta} no son las esperadas.")
         return list(lector)
 
 
-def guardar(ruta, picks):
+def guardar(ruta, picks, campos=CAMPOS):
     temporal = f"{ruta}.tmp"
     with open(temporal, "w", encoding="utf-8", newline="") as f:
-        escritor = csv.DictWriter(f, CAMPOS, lineterminator="\n")
+        escritor = csv.DictWriter(f, campos, lineterminator="\n")
         escritor.writeheader()
         escritor.writerows(picks)
     os.replace(temporal, ruta)
+
+
+def ruta_parlays(args):
+    return args.archivo.with_name("parlays.csv")
+
+
+def leer_parlays(args):
+    ruta = ruta_parlays(args)
+    return leer(ruta, CAMPOS_PARLAY) if ruta.exists() else []
 
 
 def buscar_pendiente(picks, id_):
@@ -192,7 +204,87 @@ def cmd_pendientes(args):
               f"exige {exigida(p['momio']):.1%}, estimada {prob} | ${p['apostado']}")
 
 
+def cmd_parlay(args):
+    picks = {p["id"]: p for p in leer(args.archivo)}
+    if len(args.ids) < 2 or len(set(args.ids)) != len(args.ids):
+        sys.exit("Error: usa al menos 2 picks distintos.")
+    for i in args.ids:
+        if i not in picks:
+            sys.exit(f"Error: no existe el pick {i}.")
+        if picks[i]["estado"] != "pendiente" or ya_empezo(picks[i]):
+            sys.exit(f"Error: el pick {i} ya empezó o está cerrado.")
+        if not picks[i]["prob_estimada"]:
+            sys.exit(f"Error: falta la probabilidad del pick {i}.")
+    selecciones = [picks[i] for i in args.ids]
+    prob = math.prod(float(p["prob_estimada"]) for p in selecciones)
+    ventaja = prob - exigida(args.momio)
+    print(f"Probabilidad conjunta {prob:.1%}; el momio exige {exigida(args.momio):.1%} "
+          f"({ventaja * 100:+.1f} puntos).")
+    if len({(p["fecha"], p["partido"]) for p in selecciones}) < len(selecciones):
+        print("Aviso: hay selecciones del mismo partido; multiplicar es solo una aproximación.")
+    if ventaja <= 0:
+        print("Sin ventaja: no apostar.")
+    if args.solo_calcular:
+        return
+    parlays = leer_parlays(args)
+    id_ = str(max((int(p["id"]) for p in parlays), default=0) + 1)
+    parlays.append({"id": id_, "fecha": min(p["fecha"] for p in selecciones),
+                    "picks": "+".join(args.ids), "momio": args.momio, "casa": args.casa,
+                    "prob_estimada": f"{prob:.4f}", "apostado": args.apostado,
+                    "cobro": "", "estado": "pendiente"})
+    guardar(ruta_parlays(args), parlays, CAMPOS_PARLAY)
+    print(f"Parlay {id_} guardado: ${args.apostado}.")
+
+
+def cmd_cerrar_parlay(args):
+    parlays = leer_parlays(args)
+    parlay = buscar_pendiente(parlays, args.id)
+    picks = {p["id"]: p for p in leer(args.archivo)}
+    estados = [picks[i]["estado"] for i in parlay["picks"].split("+")]
+    cobro, apostado = float(args.cobro), float(parlay["apostado"])
+    if cobro == 0 and "perdido" not in estados:
+        sys.exit("Error: cierra primero el pick que perdió.")
+    if cobro > 0 and ("perdido" in estados or "pendiente" in estados):
+        sys.exit("Error: hay picks perdidos o pendientes; revisa antes de registrar un cobro.")
+    parlay["cobro"] = args.cobro
+    parlay["estado"] = ("perdido" if cobro < apostado else
+                        "ganado" if cobro > apostado else "push")
+    guardar(ruta_parlays(args), parlays, CAMPOS_PARLAY)
+    print(f"Parlay {args.id} cerrado: {parlay['estado']}, neto ${cobro - apostado:+,.2f}.")
+
+
+def resumen_parlays(parlays):
+    cerrados = [p for p in parlays if p["estado"] in ("ganado", "perdido")]
+    n = len(cerrados)
+    print(f"PARLAYS: {n} cerrados, {sum(p['estado'] == 'pendiente' for p in parlays)} pendientes")
+    if not n:
+        return
+    aciertos = sum(p["estado"] == "ganado" for p in cerrados)
+    exige = sum(exigida(p["momio"]) for p in cerrados) / n
+    estimada = sum(float(p["prob_estimada"]) for p in cerrados) / n
+    bajo, alto = wilson(aciertos, n)
+    total = sum(float(p["apostado"]) for p in cerrados)
+    neto = sum(float(p["cobro"]) for p in cerrados) - total
+    print(f"Aciertos: {aciertos}/{n} = {aciertos / n:.1%} (rango 95%: {bajo:.1%} a {alto:.1%}); "
+          f"los momios exigían {exige:.1%} y se estimó {estimada:.1%}")
+    print(f"Dinero: ${total:,.2f} apostados, ${neto:+,.2f} netos, rendimiento {neto / total:+.1%}")
+    if n < META:
+        print(f"Muestra insuficiente: {n}/{META} parlays.")
+    elif neto < 0:
+        print("EVALUACIÓN: los parlays van perdiendo. Recomendación: parar o cambiar el método.")
+    elif bajo > exige:
+        print("EVALUACIÓN: resultado favorable en parlays. No es garantía.")
+    else:
+        print("EVALUACIÓN: no van perdiendo, pero puede ser suerte.")
+
+
 def cmd_resumen(args):
+    resumen_picks(args)
+    print()
+    resumen_parlays(leer_parlays(args))
+
+
+def resumen_picks(args):
     picks = leer(args.archivo)
     cuenta = {e: sum(p["estado"] == e for p in picks)
               for e in ("pendiente", "ganado", "perdido", "push", "anulado")}
@@ -282,6 +374,18 @@ def main():
     grupo.add_argument("--anulado", action="store_true")
     s.add_argument("--momio-cierre", type=momio)
     s.set_defaults(func=cmd_cerrar)
+
+    s = sub.add_parser("parlay", help="calcular y guardar un parlay de picks ya registrados")
+    s.add_argument("ids", nargs="+")
+    s.add_argument("--momio", required=True, type=momio, help="momio total del boleto")
+    s.add_argument("--casa", default="Playdoit")
+    s.add_argument("--solo-calcular", action="store_true")
+    s.set_defaults(func=cmd_parlay, apostado=str(APUESTA_PARLAY))
+
+    s = sub.add_parser("cerrar-parlay", help="cerrar un parlay")
+    s.add_argument("id")
+    s.add_argument("--cobro", required=True, type=numero, help="total cobrado; 0 si perdió")
+    s.set_defaults(func=cmd_cerrar_parlay)
 
     sub.add_parser("pendientes").set_defaults(func=cmd_pendientes)
     sub.add_parser("resumen").set_defaults(func=cmd_resumen)
