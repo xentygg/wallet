@@ -33,7 +33,7 @@ python3 scripts/lineas.py --max-bajas 4               # omite equipos con muchas
 - `sin_margen` es la probabilidad del mercado sin la comisión. Si la estimación se aleja mucho, explica por qué.
 - Córrela una sola vez a la vez: Kalshi rechaza consultas seguidas (429).
 - `--guardar` deja una foto en `datos/lineas/`; la última antes del partido sirve como momio de cierre de referencia.
-- Lesiones oficiales: ak-static.cms.nba.com, `Injury-Report_AAAA-MM-DD_HH_MMAM.pdf` (hora del Este, cada 15 min).
+- Lesiones oficiales: ak-static.cms.nba.com/referee/injury/ (no `injuryreport`), `Injury-Report_AAAA-MM-DD_HH_MMAM.pdf` (hora del Este, cada 15 min).
 - Defensas: www.basketball-reference.com.
 - Playdoit bloquea a la sesión en la nube (403). No evadirlo.
 
