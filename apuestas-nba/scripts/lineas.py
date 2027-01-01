@@ -33,11 +33,15 @@ MERCADOS = {
     "2": ("asistencias", ("ast",), "KXNBAAST"),
     "3": ("rebotes", ("reb",), "KXNBAREB"),
     "4": ("triples", ("tri",), "KXNBA3PT"),
+    "223": ("tapones", ("blk",), "KXNBABLK"),  # solo alternativas
     "87": ("puntos+asistencias", ("pts", "ast"), "KXNBAPA"),
     "88": ("puntos+rebotes", ("pts", "reb"), "KXNBAPR"),
     "89": ("rebotes+asistencias", ("reb", "ast"), "KXNBARA"),
     "90": ("puntos+rebotes+asistencias", ("pts", "reb", "ast"), "KXNBAPRA"),
 }
+# Líneas alternativas ("10+ rebotes"): id de ESPN -> id del mercado. Solo traen el lado "más".
+ALTERNATIVAS = {"218": "1", "219": "2", "220": "3", "221": "4", "223": "223",
+                "226": "87", "227": "88", "327": "89", "225": "90"}
 COLUMNAS = ["hora", "partido", "jugador", "estado", "bajas", "mercado", "lado", "línea", "momio",
             "exige", "sin_margen", "kalshi", "temporada", "últimos15", "últimos10",
             "últimos5", "mediana", "minutos10", "diferencia", "actualizado"]
@@ -100,13 +104,15 @@ def juegos(atleta):
             return lista  # lo que sigue es pretemporada
         if len(fila) == 17 and re.match(r"[A-Z][a-z]{2} \d+/\d+$", fila[0]):
             lista.append({"min": int(fila[3]), "tri": int(fila[6].split("-")[0]),
-                          "reb": int(fila[10]), "ast": int(fila[11]), "pts": int(fila[16])})
+                          "reb": int(fila[10]), "ast": int(fila[11]),
+                          "blk": int(fila[12]), "pts": int(fila[16])})
     return []  # sin resumen de temporada regular no es seguro usar las filas
 
 
 # --- Líneas ---
 
-def props(evento):
+def props(evento, alternativas):
+    """Da (atleta, mercado, línea, [momio más, momio menos], actualizado)."""
     base = f"{NUCLEO}/events/{evento}/competitions/{evento}/odds/{DRAFTKINGS}/propBets?limit=1000"
     primera = bajar_json(base)
     items = primera.get("items", [])
@@ -115,6 +121,14 @@ def props(evento):
     grupos = {}
     for item in items:
         ref = re.search(r"/athletes/(\d+)", item.get("athlete", {}).get("$ref", ""))
+        if alternativas:
+            meta = re.fullmatch(r"(\d+)\+", item["odds"].get("total", {}).get("value", ""))
+            momio = item["odds"].get("american", {}).get("value", "")
+            if (ref and meta and item["type"]["id"] in ALTERNATIVAS
+                    and re.fullmatch(r"[+-]\d+", momio)):
+                yield (ref[1], ALTERNATIVAS[item["type"]["id"]], int(meta[1]) - 0.5,
+                       [momio], item["lastUpdated"])
+            continue
         if ref and item["type"]["id"] in MERCADOS:
             grupos.setdefault((ref[1], item["type"]["id"]), []).append(item)
     for (atleta, tipo), par in grupos.items():
@@ -135,7 +149,7 @@ def kalshi(fecha):
     for mercado, _, serie in MERCADOS.values():
         cursor = ""
         while True:
-            time.sleep(1.5)  # Kalshi limita la frecuencia de consultas
+            time.sleep(0.8)  # Kalshi limita la frecuencia de consultas
             try:
                 d = bajar_json(f"{KALSHI}/markets?series_ticker={serie}&status=open&limit=1000"
                                f"&cursor={cursor}")
@@ -158,7 +172,7 @@ def kalshi(fecha):
 def kalshi_coincide(filas):
     """Comprueba que 'más' y 'menos' no estén invertidos."""
     pares = [(f["sin_margen"], f["kalshi"]) for f in filas
-             if f["lado"] == "más" and f["kalshi"] is not None]
+             if f["lado"] == "más" and None not in (f["kalshi"], f["sin_margen"])]
     directo = sum(abs(a - k) for a, k in pares)
     invertido = sum(abs(1 - a - k) for a, k in pares)
     return len(pares), directo < invertido
@@ -171,7 +185,7 @@ def frecuencia(valores, linea, lado):
     return aciertos, len(valores)
 
 
-def reunir(fecha, partido):
+def reunir(fecha, partido, alternativas=False):
     eventos = []
     for e in bajar_json(f"{SITIO}/scoreboard?dates={fecha:%Y%m%d}")["events"]:
         if e["status"]["type"]["state"] != "pre":
@@ -193,7 +207,7 @@ def reunir(fecha, partido):
         bajas = {p["team"]["id"]: sum(a["displayName"] in lesiones for a in p["athletes"])
                  for p in planteles}
         lineas = [(e, *p) for e, lista in
-                  zip(eventos, hilos.map(lambda e: list(props(e["id"])), eventos)) for p in lista]
+                  zip(eventos, hilos.map(lambda e: list(props(e["id"], alternativas)), eventos)) for p in lista]
         atletas = sorted({l[1] for l in lineas})
         historial = dict(zip(atletas, hilos.map(juegos, atletas)))
     mercado_kalshi = kalshi(fecha)
@@ -203,17 +217,17 @@ def reunir(fecha, partido):
         mercado, partes, _ = MERCADOS[tipo]
         nombre = nombres.get(atleta, f"id {atleta}")
         valores = [sum(j[p] for p in partes) for j in historial[atleta]]
-        mas, menos = map(exigida, momios)
+        exigidas = [exigida(m) for m in momios]
         precio = mercado_kalshi.get((mercado, normal(nombre), linea))
         inicio = datetime.fromisoformat(e["date"].replace("Z", "+00:00")).astimezone(MONTERREY)
-        for lado, momio, exige in (("más", momios[0], mas), ("menos", momios[1], menos)):
+        for lado, momio, exige in zip(("más", "menos"), momios, exigidas):
             aciertos, total = frecuencia(valores, linea, lado)
             filas.append({
                 "hora": f"{inicio:%H:%M}", "partido": e["shortName"], "jugador": nombre,
                 "estado": lesiones.get(nombre, ""),
                 "bajas": bajas.get(equipo.get(atleta), ""), "mercado": mercado, "lado": lado,
                 "línea": linea, "momio": momio, "exige": exige,
-                "sin_margen": exige / (mas + menos),
+                "sin_margen": exige / sum(exigidas) if len(exigidas) == 2 else None,
                 "kalshi": None if precio is None else precio if lado == "más" else 1 - precio,
                 "temporada": f"{aciertos}/{total}",
                 **{f"últimos{n}": "%d/%d" % frecuencia(valores[:n], linea, lado)
@@ -243,6 +257,10 @@ def main():
     p.add_argument("--partido", help="abreviatura de un equipo, p. ej. HOU")
     p.add_argument("--jugador", help="parte del nombre")
     p.add_argument("--mercado", choices=[m[0] for m in MERCADOS.values()])
+    p.add_argument("--alternativas", action="store_true",
+                   help="escaleras tipo 10+ rebotes, en vez de las líneas principales")
+    p.add_argument("--momio-min", type=int, default=-400,
+                   help="con --alternativas, omitir favoritos más caros que esto")
     p.add_argument("--min-juegos", type=int, default=15)
     p.add_argument("--max-bajas", type=int,
                    help="omitir equipos con más lesionados que esto (cambian los roles)")
@@ -250,18 +268,21 @@ def main():
     p.add_argument("--guardar", action="store_true", help="guardar todas en datos/lineas/")
     args = p.parse_args()
 
-    filas = reunir(args.fecha, args.partido)
+    filas = reunir(args.fecha, args.partido, args.alternativas)
     comparados, bien = kalshi_coincide(filas)
     if comparados and not bien:
         sys.exit("Error: 'más' y 'menos' parecen invertidos en la fuente; no uses estas líneas.")
-    print(f"{len(filas) // 2} líneas de {len({f['jugador'] for f in filas})} jugadores en "
+    total = len(filas) if args.alternativas else len(filas) // 2
+    print(f"{total} líneas {'alternativas ' if args.alternativas else ''}de {len({f['jugador'] for f in filas})} jugadores en "
           f"{len({f['partido'] for f in filas})} partidos (DraftKings, no Playdoit).")
-    print(f"Lados comprobados contra Kalshi en {comparados} líneas." if comparados else
-          "AVISO: no se pudo comprobar cuál lado es 'más' y cuál 'menos'.")
+    if not args.alternativas:
+        print(f"Lados comprobados contra Kalshi en {comparados} líneas." if comparados else
+              "AVISO: no se pudo comprobar cuál lado es 'más' y cuál 'menos'.")
 
     if args.guardar:
         CARPETA.mkdir(parents=True, exist_ok=True)
-        ruta = CARPETA / f"{args.fecha}_{datetime.now(MONTERREY):%H%M}.csv"
+        sufijo = "_alternativas" if args.alternativas else ""
+        ruta = CARPETA / f"{args.fecha}_{datetime.now(MONTERREY):%H%M}{sufijo}.csv"
         with open(ruta, "w", encoding="utf-8", newline="") as f:
             escritor = csv.DictWriter(f, COLUMNAS, lineterminator="\n")
             escritor.writeheader()
@@ -274,7 +295,17 @@ def main():
            and (not args.jugador or normal(args.jugador) in normal(f["jugador"]))
            and (not args.mercado or f["mercado"] == args.mercado)
            and (args.jugador or args.max_bajas is None or (f["bajas"] or 0) <= args.max_bajas)]
+    if args.alternativas:
+        ver = [f for f in ver if f["exige"] <= exigida(args.momio_min)]
     ver.sort(key=lambda f: -f["diferencia"])
+    if args.alternativas and args.jugador:
+        orden = [m[0] for m in MERCADOS.values()]
+        ver.sort(key=lambda f: (f["jugador"], orden.index(f["mercado"]), f["línea"]))
+        for f in ver[:args.top or None]:
+            print(f"{f['jugador']}: {f['línea'] + 0.5:g}+ {f['mercado']} {f['momio']:>6} | "
+                  f"exige {pct(f['exige'])} | Kalshi {pct(f['kalshi'])} | temp {f['temporada']}, "
+                  f"15: {f['últimos15']}, 10: {f['últimos10']}, 5: {f['últimos5']}")
+        return
     print("\nOrden: la peor frecuencia entre temporada, 15 y 10 juegos, menos lo que exige el "
           "momio.\nEs un filtro para decidir qué revisar, NO una probabilidad: no considera "
           "minutos, rival\nni cambios de rol. Con muchas bajas en el equipo, el historial engaña.\n")

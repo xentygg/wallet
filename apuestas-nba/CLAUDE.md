@@ -18,11 +18,14 @@ de los picks que pasen el análisis.
 python3 scripts/lineas.py --guardar                   # todas las del día, con juegos y lesiones
 python3 scripts/lineas.py --partido HOU --top 0
 python3 scripts/lineas.py --jugador sengun --top 0
+python3 scripts/lineas.py --jugador sengun --alternativas --top 0   # escaleras: 8+, 10+, 12+ rebotes
 python3 scripts/lineas.py --max-bajas 4               # omite equipos con muchas bajas
 ```
 - Props de DraftKings (vía ESPN) y precios de Kalshi; **no son líneas de Playdoit**. Sin cuenta ni clave.
 - El orden es un filtro, no una probabilidad. Los primeros suelen ser trampas: suplentes con más minutos por bajas.
   Revisa siempre minutos, rol y lesiones antes de proponer algo.
+- Las alternativas solo traen el lado "más", así que no se puede quitar el margen: compáralas con Kalshi.
+  Una línea baja acierta más, pero paga menos; no es ventaja por sí sola.
 - `sin_margen` es la probabilidad del mercado sin la comisión. Si la estimación se aleja mucho, explica por qué.
 - Córrela una sola vez a la vez: Kalshi rechaza consultas seguidas (429).
 - `--guardar` deja una foto en `datos/lineas/`; la última antes del partido sirve como momio de cierre de referencia.
