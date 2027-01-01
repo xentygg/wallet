@@ -140,8 +140,9 @@ def kalshi(fecha):
                 d = bajar_json(f"{KALSHI}/markets?series_ticker={serie}&status=open&limit=1000"
                                f"&cursor={cursor}")
             except RuntimeError as error:
-                print(f"Aviso: sin Kalshi para {mercado} ({error}).", file=sys.stderr)
-                break
+                # Si ya limitó, insistir con los demás mercados solo alarga la espera.
+                print(f"Aviso: Kalshi incompleto desde {mercado} ({error}).", file=sys.stderr)
+                return precios
             for m in d["markets"]:
                 compra, venta = float(m["yes_bid_dollars"]), float(m["yes_ask_dollars"])
                 # Un margen amplio entre compra y venta no dice nada útil.
